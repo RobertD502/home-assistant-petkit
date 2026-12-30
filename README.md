@@ -39,8 +39,29 @@ Join the Home Assistant PetKit discord server to follow development news or to s
 - [Fresh Element Mini Pro](https://www.amazon.com/PETKIT-Automatic-Stainless-Indicator-Dispenser-2-8L/dp/B08GS1CPHH/)
 - [Fresh Element Gemini](https://www.amazon.com/PETKIT-Automatic-Combination-Dispenser-Stainless/dp/B0BF56RTQH)
 - [Fresh Element](https://petkit.us/products/petkit-element-wi-fi-enabled-smart-pet-food-container-feeder)
-> [!CAUTION]
-> YumShare feeders are **NOT** currently supported, but will be in the future. Once they are supported this message will be removed.
+- [YumShare Dual-Hopper](https://petkit.com/products/yumshare-dual-hopper-with-camera) (`d4sh`)
+> [!NOTE]
+> Live video streaming for YumShare feeders is not supported in this integration; all feeder controls, dual-hopper sensors, sound, and camera/detection settings are supported.
+
+### Camera feeding guardian (YumShare Dual-Hopper / `d4sh`)
+
+The D4SH camera identifies pets at the bowl. The integration can use those
+identifications to dispense food automatically, with built-in checks so that
+only the intended pets are fed:
+
+- **Pet selection**: configure allowed and/or ignored pet IDs or names; ignored
+  pets always win so they are never fed automatically.
+- **Bowl check**: skip feeding while either hopper/bowl still has food.
+- **Hardware checks**: require the feeder online, the camera on, and pet
+  detection enabled.
+- **Repeat protection**: one dispense per eating event plus a configurable
+  cooldown between dispenses.
+
+Configure it under the integration's **Options**. The `Camera feeding guardian`
+sensor reports the latest decision/reason (for example `feed`, `pet_ignored`,
+`bowl_not_empty`, `cooldown`). Services `d4sh_evaluate_guardian` and
+`d4sh_feed_for_pet` are available for automations; manual feeding still refuses
+ignored pets and offline feeders.
 
 `Litter Boxes`
 - [Pura X Litter Box](https://www.amazon.com/PETKIT-Self-Cleaning-Scooping-Automatic-Multiple/dp/B08T9CCP1M)

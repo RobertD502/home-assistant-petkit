@@ -12,11 +12,25 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, FEEDERS, LITTER_BOXES, PETKIT_COORDINATOR, PURIFIERS, WATER_FOUNTAINS
+from .const import (
+    D4SH_SETTING_CAMERA,
+    D4SH_SETTING_EAT_DETECTION,
+    D4SH_SETTING_MICROPHONE,
+    D4SH_SETTING_MOVE_DETECTION,
+    D4SH_SETTING_NIGHT_VISION,
+    D4SH_SETTING_PET_DETECTION,
+    DOMAIN,
+    FEEDERS,
+    LITTER_BOXES,
+    PETKIT_COORDINATOR,
+    PURIFIERS,
+    WATER_FOUNTAINS,
+)
 from .coordinator import PetKitDataUpdateCoordinator
 from .exceptions import PetKitBluetoothError
 
@@ -45,20 +59,36 @@ async def async_setup_entry(
             ChildLock(coordinator, feeder_id),
         ))
 
-        # D4 and D4s Feeder
-        if feeder_data.type in ['d4', 'd4s']:
+        # D4, D4s, and D4sh Feeders
+        if feeder_data.type in ['d4', 'd4s', 'd4sh']:
             switches.extend((
                 ShortageAlarm(coordinator, feeder_id),
                 DispenseTone(coordinator, feeder_id),
             ))
 
-        # D3 Feeder
-        if feeder_data.type == 'd3':
+        # D3 and D4sh Feeders
+        if feeder_data.type in ['d3', 'd4sh']:
             switches.extend((
                 VoiceDispense(coordinator, feeder_id),
-                DoNotDisturb(coordinator, feeder_id),
                 SurplusControl(coordinator, feeder_id),
                 SystemNotification(coordinator, feeder_id),
+            ))
+
+        # D3 Feeder
+        if feeder_data.type == 'd3':
+            switches.append(
+                DoNotDisturb(coordinator, feeder_id),
+            )
+
+        # D4sh Feeder
+        if feeder_data.type == 'd4sh':
+            switches.extend((
+                Camera(coordinator, feeder_id),
+                NightVision(coordinator, feeder_id),
+                Microphone(coordinator, feeder_id),
+                EatDetection(coordinator, feeder_id),
+                PetDetection(coordinator, feeder_id),
+                MoveDetection(coordinator, feeder_id),
             ))
 
     # Litter boxes
@@ -2762,3 +2792,160 @@ class LBEnhancedAdsorption(CoordinatorEntity, SwitchEntity):
         self.lb_data.device_detail['settings']['bury'] = 0
         self.async_write_ha_state()
         await self.coordinator.async_request_refresh()
+
+
+class _D4SHSettingSwitch(CoordinatorEntity, SwitchEntity):
+    """Base switch for D4SH boolean settings."""
+
+    _setting_key: str
+    _uid_suffix: str
+    _translation_key: str
+    _icon_on: str
+    _icon_off: str
+
+    def __init__(self, coordinator, feeder_id):
+        super().__init__(coordinator)
+        self.feeder_id = feeder_id
+
+    @property
+    def feeder_data(self) -> Feeder:
+        """Handle coordinator Feeder data."""
+
+        return self.coordinator.data.feeders[self.feeder_id]
+
+    @property
+    def device_info(self) -> dict[str, Any]:
+        """Return device registry information for this entity."""
+
+        info: dict[str, Any] = {
+            "identifiers": {(DOMAIN, self.feeder_data.id)},
+            "name": self.feeder_data.data['name'],
+            "manufacturer": "PetKit",
+            "model": FEEDERS[self.feeder_data.type],
+            "sw_version": f'{self.feeder_data.data["firmware"]}',
+        }
+        if mac := self.feeder_data.data.get("mac"):
+            info["connections"] = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(mac))}
+        return info
+
+    @property
+    def unique_id(self) -> str:
+        """Sets unique ID for this entity."""
+
+        return f"{self.feeder_data.id}_{self._uid_suffix}"
+
+    @property
+    def has_entity_name(self) -> bool:
+        """Indicate that entity has name defined."""
+
+        return True
+
+    @property
+    def translation_key(self) -> str:
+        """Translation key for this entity."""
+
+        return self._translation_key
+
+    @property
+    def icon(self) -> str:
+        """Set icon."""
+
+        return self._icon_on if self.is_on else self._icon_off
+
+    @property
+    def entity_category(self) -> EntityCategory:
+        """Set category to config."""
+
+        return EntityCategory.CONFIG
+
+    @property
+    def is_on(self) -> bool:
+        """Determine if setting is enabled."""
+
+        return self.feeder_data.data['settings'].get(self._setting_key) == 1
+
+    @property
+    def available(self) -> bool:
+        """Only make available if device is online."""
+
+        return self.feeder_data.data['state'].get('pim', 1) != 0
+
+    async def async_turn_on(self, **kwargs) -> None:
+        """Enable the setting."""
+
+        await self.coordinator.client.update_feeder_settings(
+            self.feeder_data, self._setting_key, 1
+        )
+        self.feeder_data.data['settings'][self._setting_key] = 1
+        self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
+
+    async def async_turn_off(self, **kwargs) -> None:
+        """Disable the setting."""
+
+        await self.coordinator.client.update_feeder_settings(
+            self.feeder_data, self._setting_key, 0
+        )
+        self.feeder_data.data['settings'][self._setting_key] = 0
+        self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
+
+
+class Camera(_D4SHSettingSwitch):
+    """Representation of D4SH camera switch."""
+
+    _setting_key = D4SH_SETTING_CAMERA
+    _uid_suffix = "camera"
+    _translation_key = "camera"
+    _icon_on = "mdi:video"
+    _icon_off = "mdi:video-off"
+
+
+class NightVision(_D4SHSettingSwitch):
+    """Representation of D4SH night vision switch."""
+
+    _setting_key = D4SH_SETTING_NIGHT_VISION
+    _uid_suffix = "night_vision"
+    _translation_key = "night_vision"
+    _icon_on = "mdi:weather-night"
+    _icon_off = "mdi:weather-sunny"
+
+
+class Microphone(_D4SHSettingSwitch):
+    """Representation of D4SH microphone switch."""
+
+    _setting_key = D4SH_SETTING_MICROPHONE
+    _uid_suffix = "microphone"
+    _translation_key = "microphone"
+    _icon_on = "mdi:microphone"
+    _icon_off = "mdi:microphone-off"
+
+
+class EatDetection(_D4SHSettingSwitch):
+    """Representation of D4SH eating detection switch."""
+
+    _setting_key = D4SH_SETTING_EAT_DETECTION
+    _uid_suffix = "eat_detection"
+    _translation_key = "eat_detection"
+    _icon_on = "mdi:food-drumstick"
+    _icon_off = "mdi:food-drumstick-off"
+
+
+class PetDetection(_D4SHSettingSwitch):
+    """Representation of D4SH pet detection switch."""
+
+    _setting_key = D4SH_SETTING_PET_DETECTION
+    _uid_suffix = "pet_detection"
+    _translation_key = "pet_detection"
+    _icon_on = "mdi:paw"
+    _icon_off = "mdi:paw-off"
+
+
+class MoveDetection(_D4SHSettingSwitch):
+    """Representation of D4SH motion detection switch."""
+
+    _setting_key = D4SH_SETTING_MOVE_DETECTION
+    _uid_suffix = "move_detection"
+    _translation_key = "move_detection"
+    _icon_on = "mdi:motion-sensor"
+    _icon_off = "mdi:motion-sensor-off"

@@ -670,6 +670,21 @@
       },
       "food_left": {
         "name": "Food left"
+      },
+      "guardian_status": {
+        "name": "Camera feeding guardian"
+      },
+      "eating_pet": {
+        "name": "Eating pet"
+      },
+      "eating": {
+        "name": "Eating"
+      },
+      "feeding": {
+        "name": "Feeding"
+      },
+      "camera_status": {
+        "name": "Camera status"
       }
     },
     "switch": {
@@ -741,6 +756,24 @@
       },
       "enhanced_adsorption": {
         "name": "Enhanced adsorption"
+      },
+      "camera": {
+        "name": "Camera"
+      },
+      "night_vision": {
+        "name": "Night vision"
+      },
+      "microphone": {
+        "name": "Microphone"
+      },
+      "eat_detection": {
+        "name": "Eat detection"
+      },
+      "pet_detection": {
+        "name": "Pet detection"
+      },
+      "move_detection": {
+        "name": "Motion detection"
       }
     },
     "text": {

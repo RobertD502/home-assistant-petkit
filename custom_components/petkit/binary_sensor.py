@@ -8,6 +8,7 @@ from petkitaio.model import Feeder, LitterBox, W5Fountain
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -33,24 +34,32 @@ async def async_setup_entry(
 
     for feeder_id, feeder_data in coordinator.data.feeders.items():
 
-        #All feeders except D4s
-        if feeder_data.type != 'd4s':
+        # All feeders except D4s and D4sh
+        if feeder_data.type not in ['d4s', 'd4sh']:
             binary_sensors.append(
                 FoodLevel(coordinator, feeder_id)
             )
 
-        # D4 and D4s feeders
-        if feeder_data.type in ['d4', 'd4s']:
+        # D4, D4s, and D4sh feeders
+        if feeder_data.type in ['d4', 'd4s', 'd4sh']:
             binary_sensors.append(
                 BatteryInstalled(coordinator, feeder_id)
             )
 
-        # D4s Feeder
-        if feeder_data.type == 'd4s':
+        # D4s and D4sh Feeders
+        if feeder_data.type in ['d4s', 'd4sh']:
             binary_sensors.extend((
                 FoodLevelHopper1(coordinator, feeder_id),
                 FoodLevelHopper2(coordinator, feeder_id)
                 ))
+
+        # D4sh Feeder
+        if feeder_data.type == 'd4sh':
+            binary_sensors.extend((
+                FeederEating(coordinator, feeder_id),
+                FeederFeeding(coordinator, feeder_id),
+                FeederCameraStatus(coordinator, feeder_id),
+            ))
 
         # D3 Feeder
         if feeder_data.type == 'd3':
@@ -282,10 +291,7 @@ class BatteryInstalled(CoordinatorEntity, BinarySensorEntity):
     def is_on(self) -> bool:
         """Return True if battery installed."""
 
-        if self.feeder_data.data['state']['batteryPower'] == 1:
-            return True
-        else:
-            return False
+        return self.feeder_data.data['state']['batteryPower'] > 0
 
     @property
     def icon(self) -> str:
@@ -773,3 +779,112 @@ class FoodLevelHopper2(CoordinatorEntity, BinarySensorEntity):
             return 'mdi:food-drumstick-off'
         else:
             return 'mdi:food-drumstick'
+
+
+class _D4SHStateBinarySensor(CoordinatorEntity, BinarySensorEntity):
+    """Base binary sensor for D4SH boolean state fields."""
+
+    _state_key: str
+    _uid_suffix: str
+    _translation_key: str
+    _icon_on: str
+    _icon_off: str
+    _entity_category: EntityCategory | None = None
+
+    def __init__(self, coordinator, feeder_id):
+        super().__init__(coordinator)
+        self.feeder_id = feeder_id
+
+    @property
+    def feeder_data(self) -> Feeder:
+        """Handle coordinator Feeder data."""
+
+        return self.coordinator.data.feeders[self.feeder_id]
+
+    @property
+    def device_info(self) -> dict[str, Any]:
+        """Return device registry information for this entity."""
+
+        info: dict[str, Any] = {
+            "identifiers": {(DOMAIN, self.feeder_data.id)},
+            "name": self.feeder_data.data['name'],
+            "manufacturer": "PetKit",
+            "model": FEEDERS[self.feeder_data.type],
+            "sw_version": f'{self.feeder_data.data["firmware"]}',
+        }
+        if mac := self.feeder_data.data.get("mac"):
+            info["connections"] = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(mac))}
+        return info
+
+    @property
+    def unique_id(self) -> str:
+        """Sets unique ID for this entity."""
+
+        return f"{self.feeder_data.id}_{self._uid_suffix}"
+
+    @property
+    def has_entity_name(self) -> bool:
+        """Indicate that entity has name defined."""
+
+        return True
+
+    @property
+    def translation_key(self) -> str:
+        """Translation key for this entity."""
+
+        return self._translation_key
+
+    @property
+    def entity_category(self) -> EntityCategory | None:
+        """Return entity category."""
+
+        return self._entity_category
+
+    @property
+    def available(self) -> bool:
+        """Only make available if the device is online."""
+
+        return self.feeder_data.data.get('state', {}).get('pim', 1) != 0
+
+    @property
+    def is_on(self) -> bool:
+        """Return True if the state field is active."""
+
+        return self.feeder_data.data['state'].get(self._state_key) == 1
+
+    @property
+    def icon(self) -> str:
+        """Set icon."""
+
+        return self._icon_on if self.is_on else self._icon_off
+
+
+class FeederEating(_D4SHStateBinarySensor):
+    """Representation of whether a pet is currently eating at the D4SH feeder."""
+
+    _state_key = "eating"
+    _uid_suffix = "eating"
+    _translation_key = "eating"
+    _icon_on = "mdi:silverware-fork-knife"
+    _icon_off = "mdi:silverware-clean"
+
+
+class FeederFeeding(_D4SHStateBinarySensor):
+    """Representation of whether the D4SH feeder is currently dispensing food."""
+
+    _state_key = "feeding"
+    _uid_suffix = "feeding"
+    _translation_key = "feeding"
+    _icon_on = "mdi:bowl-mix"
+    _icon_off = "mdi:bowl-outline"
+
+
+class FeederCameraStatus(_D4SHStateBinarySensor):
+    """Representation of whether the D4SH camera is currently active."""
+
+    _state_key = "cameraStatus"
+    _uid_suffix = "camera_status"
+    _translation_key = "camera_status"
+    _icon_on = "mdi:video"
+    _icon_off = "mdi:video-off"
+    _entity_category = EntityCategory.DIAGNOSTIC
