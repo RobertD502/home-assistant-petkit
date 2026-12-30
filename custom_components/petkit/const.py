@@ -364,9 +364,33 @@ FEEDERS = {
     'd3': 'Fresh Element Infinity',
     'd4': 'Fresh Element Solo',
     'd4s': 'Fresh Element Gemini',
+    'd4sh': 'YumShare Dual-Hopper',
     'feeder': 'Fresh Element',
     'feedermini': 'Fresh Element Mini Pro',
 }
+
+D4SH_SETTING_CAMERA = 'camera'
+D4SH_SETTING_NIGHT_VISION = 'night'
+D4SH_SETTING_MICROPHONE = 'microphone'
+D4SH_SETTING_EAT_DETECTION = 'eatDetection'
+D4SH_SETTING_PET_DETECTION = 'petDetection'
+D4SH_SETTING_MOVE_DETECTION = 'moveDetection'
+
+# Guardian (camera-driven automatic feeding for D4SH)
+GUARDIAN_ENABLED = 'guardian_enabled'
+GUARDIAN_ALLOWED_PET_IDS = 'guardian_allowed_pet_ids'
+GUARDIAN_IGNORED_PET_IDS = 'guardian_ignored_pet_ids'
+GUARDIAN_ALLOWED_PET_NAMES = 'guardian_allowed_pet_names'
+GUARDIAN_IGNORED_PET_NAMES = 'guardian_ignored_pet_names'
+GUARDIAN_AMOUNT1 = 'guardian_amount1'
+GUARDIAN_AMOUNT2 = 'guardian_amount2'
+GUARDIAN_REQUIRE_FOOD_EMPTY = 'guardian_require_food_empty'
+GUARDIAN_COOLDOWN = 'guardian_cooldown'
+GUARDIAN_REQUIRE_CAMERA = 'guardian_require_camera'
+GUARDIAN_REQUIRE_ONLINE = 'guardian_require_online'
+
+SERVICE_D4SH_FEED_FOR_PET = 'd4sh_feed_for_pet'
+SERVICE_D4SH_EVALUATE = 'd4sh_evaluate_guardian'
 
 LITTER_BOXES = {
     't3': 'PURA X',

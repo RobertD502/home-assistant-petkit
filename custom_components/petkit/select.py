@@ -67,8 +67,8 @@ async def async_setup_entry(
             selects.append(
                 ManualFeed(coordinator, feeder_id)
             )
-        # D3 Feeder
-        if feeder_data.type == 'd3':
+        # D3 and D4sh Feeders
+        if feeder_data.type in ['d3', 'd4sh']:
             selects.append(
                 Sound(coordinator, feeder_id)
             )
@@ -435,28 +435,26 @@ class Sound(CoordinatorEntity, SelectEntity):
 
     @property
     def available(self) -> bool:
-        """Only make available if device is online."""
+        """Only make available if device is online and its sound list loaded."""
 
-        if self.feeder_data.data['state']['pim'] != 0:
-            return True
-        else:
+        if self.feeder_data.data.get('state', {}).get('pim', 1) == 0:
             return False
+        return len(self.feeder_data.sound_list or {}) > 1
 
     @property
-    def current_option(self) -> str:
+    def current_option(self) -> str | None:
         """Return currently selected sound."""
 
-        available_sounds = self.feeder_data.sound_list
-        current_sound_id = self.feeder_data.data['settings']['selectedSound']
-        return available_sounds[current_sound_id]
+        available_sounds = self.feeder_data.sound_list or {}
+        current_sound_id = self.feeder_data.data.get('settings', {}).get('selectedSound')
+        return available_sounds.get(current_sound_id, available_sounds.get(-1))
 
     @property
     def options(self) -> list[str]:
         """Return list of all available sound names."""
 
-        available_sounds = self.feeder_data.sound_list
-        sound_names = list(available_sounds.values())
-        return sound_names
+        available_sounds = self.feeder_data.sound_list or {}
+        return list(available_sounds.values())
 
     async def async_select_option(self, option: str) -> None:
         """Change the selected option."""

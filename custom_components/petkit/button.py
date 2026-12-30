@@ -13,6 +13,7 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -54,8 +55,8 @@ async def async_setup_entry(
             ResetDesiccant(coordinator, feeder_id)
         )
 
-        # D3, D4, and D4s
-        if feeder_data.type in ['d3', 'd4', 'd4s', 'feeder']:
+        # D3, D4, D4s, D4sh, and Fresh Element
+        if feeder_data.type in ['d3', 'd4', 'd4s', 'd4sh', 'feeder']:
             buttons.append(
                 CancelManualFeed(coordinator, feeder_id)
             )
@@ -66,8 +67,8 @@ async def async_setup_entry(
                 CallPet(coordinator, feeder_id)
             )
 
-        # D4s
-        if feeder_data.type == 'd4s':
+        # D4s and D4sh
+        if feeder_data.type in ['d4s', 'd4sh']:
             buttons.append(
                 FoodReplenished(coordinator, feeder_id)
             )

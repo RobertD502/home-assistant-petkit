@@ -24,6 +24,7 @@ from homeassistant.const import(
     UnitOfVolume
 )
 from homeassistant.core import callback, HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -99,8 +100,8 @@ async def async_setup_entry(
                 FoodInBowl(coordinator, feeder_id),
             ))
 
-        # D4s Feeder
-        if feeder_data.type == 'd4s':
+        # D4s and D4sh Feeders
+        if feeder_data.type in ['d4s', 'd4sh']:
             sensors.extend((
                 TimesEaten(coordinator, feeder_id),
                 TimesDispensed(coordinator, feeder_id),
@@ -113,6 +114,13 @@ async def async_setup_entry(
                 PlannedDispensedHopper2(coordinator, feeder_id),
                 TotalDispensedHopper1(coordinator, feeder_id),
                 TotalDispensedHopper2(coordinator, feeder_id)
+            ))
+
+        # D4sh Feeder
+        if feeder_data.type == 'd4sh':
+            sensors.extend((
+                GuardianStatus(coordinator, feeder_id),
+                EatingPet(coordinator, feeder_id),
             ))
 
         # Fresh Element Feeder
@@ -488,13 +496,16 @@ class FeederStatus(CoordinatorEntity, SensorEntity):
     def device_info(self) -> dict[str, Any]:
         """Return device registry information for this entity."""
 
-        return {
+        info: dict[str, Any] = {
             "identifiers": {(DOMAIN, self.feeder_data.id)},
             "name": self.feeder_data.data['name'],
             "manufacturer": "PetKit",
             "model": FEEDERS[self.feeder_data.type],
             "sw_version": f'{self.feeder_data.data["firmware"]}'
         }
+        if mac := self.feeder_data.data.get("mac"):
+            info["connections"] = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(mac))}
+        return info
 
     @property
     def unique_id(self) -> str:
@@ -1259,7 +1270,7 @@ class TimesEaten(CoordinatorEntity, SensorEntity):
     def native_value(self) -> int:
         """Return total times eaten."""
 
-        if self.feeder_data.type == 'd4s':
+        if self.feeder_data.type in ['d4s', 'd4sh']:
             return self.feeder_data.data['state']['feedState']['eatCount']
         else:
             return len(self.feeder_data.data['state']['feedState']['eatTimes'])
@@ -4141,3 +4152,171 @@ class FoodLeft(CoordinatorEntity, SensorEntity):
         """Return percent as the native unit."""
 
         return PERCENTAGE
+
+
+class GuardianStatus(CoordinatorEntity, SensorEntity):
+    """Representation of the D4SH camera-driven guardian decision."""
+
+    def __init__(self, coordinator, feeder_id):
+        super().__init__(coordinator)
+        self.feeder_id = feeder_id
+
+    @property
+    def feeder_data(self) -> Feeder:
+        """Handle coordinator Feeder data."""
+
+        return self.coordinator.data.feeders[self.feeder_id]
+
+    @property
+    def device_info(self) -> dict[str, Any]:
+        """Return device registry information for this entity."""
+
+        return {
+            "identifiers": {(DOMAIN, self.feeder_data.id)},
+            "name": self.feeder_data.data['name'],
+            "manufacturer": "PetKit",
+            "model": FEEDERS[self.feeder_data.type],
+            "sw_version": f'{self.feeder_data.data["firmware"]}'
+        }
+
+    @property
+    def unique_id(self) -> str:
+        """Sets unique ID for this entity."""
+
+        return str(self.feeder_data.id) + '_guardian_status'
+
+    @property
+    def has_entity_name(self) -> bool:
+        """Indicate that entity has name defined."""
+
+        return True
+
+    @property
+    def translation_key(self) -> str:
+        """Translation key for this entity."""
+
+        return "guardian_status"
+
+    @property
+    def icon(self) -> str:
+        """Set icon."""
+
+        return 'mdi:shield-check'
+
+    @property
+    def _guardian(self) -> dict:
+        return (getattr(self.coordinator, "guardian_state", None) or {}).get(
+            self.feeder_data.id, {}
+        )
+
+    @property
+    def native_value(self) -> str:
+        """Return the latest guardian decision/reason."""
+
+        decision = self._guardian.get("decision")
+        if decision is None:
+            return "unknown"
+        if decision.should_feed:
+            return "feed"
+        return decision.reason
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the decision context."""
+
+        decision = self._guardian.get("decision")
+        last_event = self._guardian.get("last_event")
+        return {
+            "pet_id": getattr(decision, "pet_id", None),
+            "pet_name": getattr(decision, "pet_name", None),
+            "event_id": getattr(decision, "event_id", None),
+            "amount1": getattr(decision, "amount1", 0),
+            "amount2": getattr(decision, "amount2", 0),
+            "last_event": last_event,
+        }
+
+    @property
+    def entity_category(self) -> EntityCategory:
+        """Set category to diagnostic."""
+
+        return EntityCategory.DIAGNOSTIC
+
+
+class EatingPet(CoordinatorEntity, SensorEntity):
+    """Representation of the pet currently identified eating at the D4SH bowl."""
+
+    def __init__(self, coordinator, feeder_id):
+        super().__init__(coordinator)
+        self.feeder_id = feeder_id
+
+    @property
+    def feeder_data(self) -> Feeder:
+        """Handle coordinator Feeder data."""
+
+        return self.coordinator.data.feeders[self.feeder_id]
+
+    @property
+    def device_info(self) -> dict[str, Any]:
+        """Return device registry information for this entity."""
+
+        return {
+            "identifiers": {(DOMAIN, self.feeder_data.id)},
+            "name": self.feeder_data.data['name'],
+            "manufacturer": "PetKit",
+            "model": FEEDERS[self.feeder_data.type],
+            "sw_version": f'{self.feeder_data.data["firmware"]}'
+        }
+
+    @property
+    def unique_id(self) -> str:
+        """Sets unique ID for this entity."""
+
+        return str(self.feeder_data.id) + '_eating_pet'
+
+    @property
+    def has_entity_name(self) -> bool:
+        """Indicate that entity has name defined."""
+
+        return True
+
+    @property
+    def translation_key(self) -> str:
+        """Translation key for this entity."""
+
+        return "eating_pet"
+
+    @property
+    def icon(self) -> str:
+        """Set icon."""
+
+        return 'mdi:cat'
+
+    @property
+    def _guardian(self) -> dict:
+        return (getattr(self.coordinator, "guardian_state", None) or {}).get(
+            self.feeder_data.id, {}
+        )
+
+    @property
+    def native_value(self) -> str:
+        """Return the name of the pet currently eating, or 'none'."""
+
+        eating = self._guardian.get("eating_pet")
+        if not eating:
+            return "none"
+        return eating.get("pet_name") or eating.get("pet_id") or "unknown"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the current and most recent identified pet details."""
+
+        eating = self._guardian.get("eating_pet") or {}
+        last = self._guardian.get("last_identified_pet") or {}
+        return {
+            "pet_id": eating.get("pet_id"),
+            "event_id": eating.get("event_id"),
+            "is_eating": bool(eating),
+            "last_pet_name": last.get("pet_name"),
+            "last_pet_id": last.get("pet_id"),
+            "last_event_id": last.get("event_id"),
+        }

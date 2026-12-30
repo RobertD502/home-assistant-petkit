@@ -44,9 +44,14 @@ async def async_setup_entry(
         if feeder_data.type == 'd3':
             numbers.extend((
                 Surplus(coordinator, feeder_id),
-                Volume(coordinator, feeder_id),
                 ManualFeed(coordinator, feeder_id),
             ))
+
+        # D3 and D4sh Feeders
+        if feeder_data.type in ['d3', 'd4sh']:
+            numbers.append(
+                Volume(coordinator, feeder_id)
+            )
 
         # Only D4s Feeder
         if feeder_data.type == 'd4s':

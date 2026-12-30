@@ -1,0 +1,43 @@
+d4sh_evaluate_guardian:
+  name: Evaluate camera feeding guardian
+  description: Re-read the D4SH record/state and re-run the pet-identification feeding checks.
+  fields:
+    feeder_id:
+      name: Feeder ID
+      description: Optional D4SH feeder ID to scope the evaluation to.
+      required: false
+      selector:
+        text:
+
+d4sh_feed_for_pet:
+  name: Dispense food for pet
+  description: >-
+    Dispense food from one or both D4SH hoppers. The guardian safety checks
+    (online, camera, bowl emptiness, ignored pets) still apply before feeding.
+  fields:
+    feeder_id:
+      name: Feeder ID
+      description: D4SH feeder ID to dispense from.
+      required: true
+      selector:
+        text:
+    amount1:
+      name: Hopper 1 portions
+      description: Portions from hopper 1 (0-10). Defaults to the guardian setting.
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 10
+          step: 1
+          mode: box
+    amount2:
+      name: Hopper 2 portions
+      description: Portions from hopper 2 (0-10). Defaults to the guardian setting.
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 10
+          step: 1
+          mode: box

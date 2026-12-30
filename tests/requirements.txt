@@ -1,0 +1,2 @@
+petkitaio==0.1.12
+tzlocal==5.1

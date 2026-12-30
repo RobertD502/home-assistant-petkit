@@ -28,6 +28,17 @@ from homeassistant.helpers.selector import (
 from .const import (
     DEFAULT_NAME,
     DOMAIN,
+    GUARDIAN_ALLOWED_PET_IDS,
+    GUARDIAN_ALLOWED_PET_NAMES,
+    GUARDIAN_AMOUNT1,
+    GUARDIAN_AMOUNT2,
+    GUARDIAN_COOLDOWN,
+    GUARDIAN_ENABLED,
+    GUARDIAN_IGNORED_PET_IDS,
+    GUARDIAN_IGNORED_PET_NAMES,
+    GUARDIAN_REQUIRE_CAMERA,
+    GUARDIAN_REQUIRE_FOOD_EMPTY,
+    GUARDIAN_REQUIRE_ONLINE,
     POLLING_INTERVAL,
     REGION,
     REGIONS_LIST,
@@ -275,6 +286,58 @@ class PetKitOptionsFlowHandler(config_entries.OptionsFlow):
             ): BooleanSelector(
                    BooleanSelectorConfig()
             ),
+            vol.Optional(
+                GUARDIAN_ENABLED,
+                default=self.config_entry.options.get(GUARDIAN_ENABLED, False),
+            ): BooleanSelector(BooleanSelectorConfig()),
+            vol.Optional(
+                GUARDIAN_ALLOWED_PET_IDS,
+                default=self.config_entry.options.get(GUARDIAN_ALLOWED_PET_IDS, []),
+            ): SelectSelector(
+                SelectSelectorConfig(options=[], custom_value=True, multiple=True)
+            ),
+            vol.Optional(
+                GUARDIAN_IGNORED_PET_IDS,
+                default=self.config_entry.options.get(GUARDIAN_IGNORED_PET_IDS, []),
+            ): SelectSelector(
+                SelectSelectorConfig(options=[], custom_value=True, multiple=True)
+            ),
+            vol.Optional(
+                GUARDIAN_ALLOWED_PET_NAMES,
+                default=self.config_entry.options.get(GUARDIAN_ALLOWED_PET_NAMES, []),
+            ): SelectSelector(
+                SelectSelectorConfig(options=[], custom_value=True, multiple=True)
+            ),
+            vol.Optional(
+                GUARDIAN_IGNORED_PET_NAMES,
+                default=self.config_entry.options.get(GUARDIAN_IGNORED_PET_NAMES, []),
+            ): SelectSelector(
+                SelectSelectorConfig(options=[], custom_value=True, multiple=True)
+            ),
+            vol.Optional(
+                GUARDIAN_AMOUNT1,
+                default=self.config_entry.options.get(GUARDIAN_AMOUNT1, 1),
+            ): int,
+            vol.Optional(
+                GUARDIAN_AMOUNT2,
+                default=self.config_entry.options.get(GUARDIAN_AMOUNT2, 1),
+            ): int,
+            vol.Optional(
+                GUARDIAN_REQUIRE_FOOD_EMPTY,
+                default=self.config_entry.options.get(GUARDIAN_REQUIRE_FOOD_EMPTY, True),
+            ): BooleanSelector(BooleanSelectorConfig()),
+            vol.Optional(
+                GUARDIAN_COOLDOWN,
+                default=self.config_entry.options.get(GUARDIAN_COOLDOWN, 600),
+            ): int,
+            vol.Optional(
+                GUARDIAN_REQUIRE_CAMERA,
+                default=self.config_entry.options.get(GUARDIAN_REQUIRE_CAMERA, True),
+            ): BooleanSelector(BooleanSelectorConfig()),
+            vol.Optional(
+                GUARDIAN_REQUIRE_ONLINE,
+                default=self.config_entry.options.get(GUARDIAN_REQUIRE_ONLINE, True),
+            ): BooleanSelector(BooleanSelectorConfig()),
         }
 
         return self.async_show_form(step_id="petkit_options", data_schema=vol.Schema(options))

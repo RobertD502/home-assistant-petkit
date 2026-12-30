@@ -4,6 +4,7 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 
 from .const import (
@@ -13,6 +14,8 @@ from .const import (
     PLATFORMS,
     POLLING_INTERVAL,
     REGION,
+    SERVICE_D4SH_EVALUATE,
+    SERVICE_D4SH_FEED_FOR_PET,
     TIMEZONE,
     UPDATE_LISTENER,
     USE_BLE_RELAY,
@@ -31,10 +34,63 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
+    _async_register_services(hass)
+
     update_listener = entry.add_update_listener(async_update_options)
     hass.data[DOMAIN][entry.entry_id][UPDATE_LISTENER] = update_listener
 
     return True
+
+
+def _async_register_services(hass: HomeAssistant) -> None:
+    """Register the guardian services once."""
+
+    if hass.services.has_service(DOMAIN, SERVICE_D4SH_EVALUATE):
+        return
+
+    async def _async_evaluate(call):
+        coordinator = _resolve_coordinator(hass, call)
+        feeder_id = call.data.get("feeder_id")
+        try:
+            feeder_id = int(feeder_id) if feeder_id is not None else None
+        except (TypeError, ValueError):
+            feeder_id = None
+        await coordinator.async_evaluate_guardian(feeder_id)
+
+    async def _async_feed_for_pet(call):
+        coordinator = _resolve_coordinator(hass, call)
+        await coordinator.async_feed_for_pet(
+            call.data["feeder_id"],
+            call.data.get("amount1"),
+            call.data.get("amount2"),
+        )
+
+    hass.services.async_register(DOMAIN, SERVICE_D4SH_EVALUATE, _async_evaluate)
+    hass.services.async_register(
+        DOMAIN, SERVICE_D4SH_FEED_FOR_PET, _async_feed_for_pet
+    )
+
+
+def _resolve_coordinator(hass: HomeAssistant, call):
+    """Find the coordinator for the requested device/entry."""
+
+    requested = call.data.get("feeder_id")
+    try:
+        requested_int = int(requested) if requested is not None else None
+    except (TypeError, ValueError):
+        requested_int = None
+    for entry_data in hass.data.get(DOMAIN, {}).values():
+        coordinator = entry_data.get(PETKIT_COORDINATOR)
+        if coordinator is None:
+            continue
+        if requested is None:
+            return coordinator
+        feeders = coordinator.data.feeders or {}
+        if requested_int is not None and requested_int in feeders:
+            return coordinator
+        if requested in feeders:
+            return coordinator
+    raise HomeAssistantError("No PetKit coordinator with the requested feeder.")
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
